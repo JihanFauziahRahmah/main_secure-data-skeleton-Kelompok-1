@@ -14,7 +14,16 @@ import (
 // the user STILL EXISTS (s.GetUserByID), put a model.UserContext into the request
 // context (model.ContextWithUser), then call next. On any problem answer 401 with a
 // generic message. The role must come from the database, not from the token.
-//
+
+func bearerToken(r *http.Request) (string, bool) {
+	parts := strings.SplitN(strings.TrimSpace(r.Header.Get("Authorization")), " ", 2)
+	if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") {
+		return "", false
+	}
+	tok := strings.TrimSpace(parts[1])
+	return tok, tok != ""
+}
+
 // Accounting hook: after the user is VERIFIED, fill the audit info of the request so the
 // Audit middleware can log who it was:
 //   if info := model.AuditInfoFromContext(ctx); info != nil { id := user.ID; info.UserID = &id; info.Username = user.Username }
