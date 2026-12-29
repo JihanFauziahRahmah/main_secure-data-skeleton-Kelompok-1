@@ -22,7 +22,36 @@ import (
 func AuthN(s *store.Store) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			httpx.NotImplemented(w, "task A4: AuthN")
+			deny := func() { httpx.Error(w, http.StatusUnauthorized, "unauthorized") }
+
+			tok, ok := bearerToken(r)
+			if !ok {
+				deny()
+				return
+			}
+			claims, err := auth.ValidateToken(tok)
+			if err != nil || claims == nil {
+				deny()
+				return
+			}
+			user, err := s.GetUserByID(r.Context(), claims.UserID)
+			if err != nil || user == nil {
+				deny()
+				return
+			}
+
+			ctx := model.ContextWithUser(r.Context(), model.UserContext{
+				ID:       user.ID,
+				Username: user.Username,
+				Role:     user.Role, // dari DB
+			})
+			// hanya user yang sudah TERVERIFIKASI yang dicatat di audit log
+			if info := model.AuditInfoFromContext(ctx); info != nil {
+				id := user.ID
+				info.UserID = &id
+				info.Username = user.Username
+			}
+			next.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}
 }
