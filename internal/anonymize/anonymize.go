@@ -39,7 +39,7 @@ func AgeRange(age, width int) string {
 		age = 0
 	}
 	lo := (age / width) * width
-	return fmt.Sprintf("%d-%d", lo, lo+width-1)
+	return fmt.Sprintf("%d-%d", lo, lo+width-1) 
 }
 
 // TASK R2 — keep the first n characters of a postal code and mask the rest with "*".
