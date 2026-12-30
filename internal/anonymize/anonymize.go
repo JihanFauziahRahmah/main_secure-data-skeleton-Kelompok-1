@@ -82,15 +82,6 @@ func OccupationGroup(occupation string, groups map[string]string) string {
 //
 // Hints: a map whose key is a struct, len(), sort.Slice, math.Round.
 // Run `go test ./internal/anonymize` until every test passes.
-type groupKey struct {
-	ageRange, gender, postal, occupation string
-}
-
-type group struct {
-	rows  []Released
-	conds map[string]struct{}
-}
-
 func Anonymize(rows []model.Participant, rp policy.ReleasePolicy, k, l int) ([]Released, Report) {
 	groups := make(map[groupKey]*group)
 	for _, p := range rows {
@@ -155,4 +146,3 @@ func Anonymize(rows []model.Participant, rp policy.ReleasePolicy, k, l int) ([]R
 	}
 	return out, rep
 }
-
