@@ -24,5 +24,63 @@ import (
 //    context, see model.UserFromContext) and answer 201 {"release_id": ..., "report": <report>}.
 // Server errors: httpx.ServerError. See docs/API_CONTRACT.md.
 func (h *Handler) CreateRelease(w http.ResponseWriter, r *http.Request) {
-	httpx.NotImplemented(w, "task R5: CreateRelease")
+		var body struct {
+		K *int `json:"k"`
+		L *int `json:"l"`
+	}
+	if err := httpx.DecodeJSON(w, r, &body); err != nil && !errors.Is(err, io.EOF) {
+		httpx.Error(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+
+	k, l := h.Policy.Release.K, h.Policy.Release.L
+	if body.K != nil {
+		k = *body.K
+	}
+	if body.L != nil {
+		l = *body.L
+	}
+	if k < 2 || k > 100 || l < 1 || l > k {
+		httpx.Error(w, http.StatusBadRequest, "k must be 2..100 and l must be 1..k")
+		return
+	}
+
+	participants, err := h.Store.AllParticipants(r.Context())
+	if err != nil {
+		httpx.ServerError(w, err)
+		return
+	}
+
+	released, report := anonymize.Anonymize(participants, h.Policy.Release, k, l)
+
+	if len(released) == 0 || report.SuppressedPct > h.Policy.Release.MaxSuppressionPct {
+		httpx.JSON(w, http.StatusUnprocessableEntity, map[string]any{
+			"error":  "release rejected: too much suppression; adjust the generalization in policy.json",
+			"report": report,
+		})
+		return
+	}
+
+	reportJSON, err := json.Marshal(report)
+	if err != nil {
+		httpx.ServerError(w, err)
+		return
+	}
+	dataJSON, err := json.Marshal(released)
+	if err != nil {
+		httpx.ServerError(w, err)
+		return
+	}
+
+	createdBy := ""
+	if u, ok := model.UserFromContext(r.Context()); ok {
+		createdBy = u.Username
+	}
+	id, err := h.Store.SaveRelease(r.Context(), createdBy, string(reportJSON), string(dataJSON))
+	if err != nil {
+		httpx.ServerError(w, err)
+		return
+	}
+
+	httpx.JSON(w, http.StatusCreated, map[string]any{"release_id": id, "report": report})
 }
