@@ -27,7 +27,6 @@ if [ ! -f "$CHECKSUM_FILE" ]; then
   exit 1
 fi
 
-# 2. Cek integritas file (SHA-256 dan gzip -t) sebelum menyentuh database
 if command -v sha256sum > /dev/null 2>&1; then
   ACTUAL=$(sha256sum "$FILE" | awk '{print $1}')
 else
@@ -45,7 +44,6 @@ if ! gzip -t "$FILE"; then
   exit 1
 fi
 
-# 3. Restore dump ke database (all or nothing pakai --single-transaction)
 echo "Restore database dari $FILE..."
 gunzip -c "$FILE" | docker compose exec -T db sh -c 'psql -U "${POSTGRES_USER:-postgres}" -d "${POSTGRES_DB:-${POSTGRES_USER:-postgres}}" -v ON_ERROR_STOP=1 --single-transaction'
 echo "Restore selesai."
