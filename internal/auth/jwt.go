@@ -3,11 +3,11 @@ package auth
 
 import (
 	"crypto/rsa"
+	"errors"
 	"os"
 	"time"
 
 	"onprem_release/internal/model"
-	"onprem_release/internal/todo"
 
 	"github.com/golang-jwt/jwt/v5"
 )
@@ -53,9 +53,44 @@ func LoadKeys(privPath, pubPath string) error {
 // Test it with: go test ./internal/auth -run Token -v
 
 func GenerateToken(user *model.User, ttl time.Duration) (string, error) {
-	return "", todo.ErrNotImplemented
+	if user == nil {
+		return "", errors.New("auth: user is nil")
+	}
+	if privateKey == nil {
+		return "", errors.New("auth: private key not loaded")
+	}
+	now := time.Now()
+	claims := Claims{
+		UserID:   user.ID,
+		Username: user.Username,
+		Role:     user.Role,
+		RegisteredClaims: jwt.RegisteredClaims{
+			IssuedAt:  jwt.NewNumericDate(now),
+			ExpiresAt: jwt.NewNumericDate(now.Add(ttl)),
+		},
+	}
+	return jwt.NewWithClaims(jwt.SigningMethodRS256, claims).SignedString(privateKey)
 }
 
+// ValidateToken: algoritma TIDAK ditentukan oleh header "alg" milik penyerang.
+// WithValidMethods membatasi ke RS256 saja (menolak "none" dan HS256 yang
+// "ditandatangani" memakai public key sebagai secret). Exp wajib ada.
 func ValidateToken(tokenString string) (*Claims, error) {
-	return nil, todo.ErrNotImplemented
+	if publicKey == nil {
+		return nil, errors.New("auth: public key not loaded")
+	}
+	claims := &Claims{}
+	token, err := jwt.ParseWithClaims(tokenString, claims,
+		func(t *jwt.Token) (interface{}, error) { return publicKey, nil },
+		jwt.WithValidMethods([]string{"RS256"}),
+		jwt.WithExpirationRequired(),
+	)
+	if err != nil {
+		return nil, err
+	}
+	if !token.Valid {
+		return nil, errors.New("auth: invalid token")
+	}
+	return claims, nil
 }
+
