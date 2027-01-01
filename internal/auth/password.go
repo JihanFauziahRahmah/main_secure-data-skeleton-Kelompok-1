@@ -13,9 +13,17 @@ import "onprem_release/internal/todo"
 // Test it with: go test ./internal/auth -run Password -v
 
 func HashPassword(password string) (string, error) {
-	return "", todo.ErrNotImplemented
+	h, err := bcrypt.GenerateFromPassword([]byte(password), bcryptCost)
+	if err != nil {
+		return "", err
+	}
+	return string(h), nil
 }
 
+// CheckPassword mengembalikan false (bukan panic) untuk password salah maupun hash rusak.
 func CheckPassword(password, hash string) bool {
-	return false
+	if hash == "" {
+		return false
+	}
+	return bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)) == nil
 }
